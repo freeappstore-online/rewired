@@ -1,13 +1,33 @@
 import { useEffect, useId, useState } from "react";
 import { initApp } from "@freeappstore/sdk";
-import { ConfirmDialog, PageHeader, SearchInput, Shell, Tabs, useToast, } from "@freeappstore/sdk/ui";
+import { ConfirmDialog, Shell, Tabs, useToast, } from "@freeappstore/sdk/ui";
 import { AddCustomDetourModal } from "./components/AddCustomDetourModal.tsx";
+import { InsightsScreen } from "./components/InsightsScreen";
 import { ProfileScreen } from "./components/ProfileScreen.tsx";
+import { VictoriesScreen } from "./components/VictoriesScreen";
 import { DEFAULT_ACTIVITIES } from "./data/defaultActivities";
 import type { ActivityItem, VictoryLog } from "./types/habit";
 
 // "rewired" is replaced by the CLI scaffold or deployment flow with this app's id.
 export const fas = initApp({ appId: "rewired" });
+
+const TRIGGER_OPTIONS = [
+  { id: "Stress", label: "😰 Stress" },
+  { id: "Boredom", label: "😑 Boredom" },
+  { id: "Late Night", label: "🌙 Late Night" },
+  { id: "Tired", label: "😫 Tired" },
+  { id: "Social", label: "👥 Social" },
+  { id: "Routine Cue", label: "⚡ Routine Cue" },
+];
+
+type ChallengePhase = "idle" | "ready" | "active" | "completed";
+
+function formatDurationBadge(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem ? `${mins}m ${rem}s` : `${mins}m`;
+}
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -17,9 +37,22 @@ export default function App() {
     return localStorage.getItem("rewired_target_habit") || "";
   });
 
+  const [history, setHistory] = useState<VictoryLog[]>(() => {
+    try {
+      const saved = localStorage.getItem("rewired_victory_history");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   useEffect(() => {
     localStorage.setItem("rewired_target_habit", targetHabit);
   }, [targetHabit]);
+
+  useEffect(() => {
+    localStorage.setItem("rewired_victory_history", JSON.stringify(history));
+  }, [history]);
 
   // Keep the screen in step with the browser's back and forward buttons.
   useEffect(() => {
@@ -35,16 +68,28 @@ export default function App() {
     setPath(window.location.pathname);
   };
 
+  const handleAddWin = (newWin: VictoryLog) => {
+    setHistory((prev) => [newWin, ...prev]);
+  };
+
+  const handleDeleteWin = (indexToRemove: number) => {
+    setHistory((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
   return (
-    <Shell 
-      app={fas} 
-      appName={"ReWired"} 
-      nav={[]} 
-      profileHref="/profile" 
-      showThemeToggle={false} 
+    <Shell
+      app={fas}
+      appName="ReWired"
+      nav={[
+        { label: "Home", href: "/" },
+        { label: "Victories", href: "/victories" },
+        { label: "Insights", href: "/insights" },
+      ]}
+      profileHref="/profile"
+      showThemeToggle={false}
       onNavigate={navigate}
     >
-      <div className="mx-auto w-full max-w-6xl p-4 sm:p-8">
+      <div className="mx-auto w-full max-w-4xl p-4 sm:p-8">
         {path === "/profile" ? (
           <ProfileScreen
             app={fas}
@@ -52,10 +97,28 @@ export default function App() {
             onSaveHabit={setTargetHabit}
             onBack={() => navigate("/")}
           />
+        ) : path === "/victories" ? (
+          <VictoriesScreen
+            history={history}
+            onDeleteWin={handleDeleteWin}
+            onGoHome={() => navigate("/")}
+          />
+        ) : path === "/insights" ? (
+          <InsightsScreen
+            history={history}
+            targetHabit={targetHabit}
+            onGoHome={() => navigate("/")}
+          />
         ) : (
-          <Home targetHabit={targetHabit} onSaveHabit={setTargetHabit} />
+          <Home
+            targetHabit={targetHabit}
+            onSaveHabit={setTargetHabit}
+            winCount={history.length}
+            onAddWin={handleAddWin}
+            onViewVictories={() => navigate("/victories")}
+          />
         )}
-      </div>      
+      </div>
     </Shell>
   );
 }
@@ -63,15 +126,20 @@ export default function App() {
 function Home({
   targetHabit,
   onSaveHabit,
+  winCount,
+  onAddWin,
+  onViewVictories,
 }: {
   targetHabit: string;
   onSaveHabit: (habit: string) => void;
+  winCount: number;
+  onAddWin: (win: VictoryLog) => void;
+  onViewVictories: () => void;
 }) {
   const toast = useToast();
   const habitInputId = useId();
   const [habitInputValue, setHabitInputValue] = useState("");
 
-  // Custom activities state (persisted in localStorage)
   const [customActivities, setCustomActivities] = useState<ActivityItem[]>(() => {
     try {
       const saved = localStorage.getItem("rewired_custom_activities");
@@ -81,44 +149,45 @@ function Home({
     }
   });
 
-  // Victory history state (persisted in localStorage)
-  const [history, setHistory] = useState<VictoryLog[]>(() => {
-    try {
-      const saved = localStorage.getItem("rewired_victory_history");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
   const [leftTab, setLeftTab] = useState("detour");
+  const [publicOnly, setPublicOnly] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
 
-  // Active detour state
+  const [phase, setPhase] = useState<ChallengePhase>("idle");
   const [activeActivity, setActiveActivity] = useState<ActivityItem | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
-  const [customNote, setCustomNote] = useState("");
+  const [readySeconds, setReadySeconds] = useState(5);
   const [secondsLeft, setSecondsLeft] = useState(60);
-  const [timerRunning, setTimerRunning] = useState(false);
-
-  // ConfirmDialog states
+  const [selectedTrigger, setSelectedTrigger] = useState<string>("");
   const [confirmForfeitOpen, setConfirmForfeitOpen] = useState(false);
-  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
 
   const allActivities = [...DEFAULT_ACTIVITIES, ...customActivities];
+  const eligibleActivities = publicOnly
+    ? allActivities.filter((item) => item.isPublicFriendly !== false)
+    : allActivities;
 
   useEffect(() => {
     localStorage.setItem("rewired_custom_activities", JSON.stringify(customActivities));
   }, [customActivities]);
 
+  // Step 1: 5-second "Get Ready" prep countdown
   useEffect(() => {
-    localStorage.setItem("rewired_victory_history", JSON.stringify(history));
-  }, [history]);
+    if (phase !== "ready" || !activeActivity || confirmForfeitOpen) return;
 
-  // Timer countdown logic
+    if (readySeconds > 0) {
+      const interval = setInterval(() => {
+        setReadySeconds((prev) => prev - 1);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+
+    setSecondsLeft(activeActivity.duration);
+    setPhase("active");
+  }, [phase, readySeconds, activeActivity, confirmForfeitOpen]);
+
+  // Step 2: Main activity countdown -> moves to "completed" trigger check-in
   useEffect(() => {
-    if (!timerRunning || !activeActivity || confirmForfeitOpen) return;
+    if (phase !== "active" || !activeActivity || confirmForfeitOpen) return;
 
     if (secondsLeft > 0) {
       const interval = setInterval(() => {
@@ -127,22 +196,9 @@ function Home({
       return () => clearInterval(interval);
     }
 
-    setTimerRunning(false);
-    const now = new Date().toLocaleString([], {     hour: "2-digit", minute: "2-digit" });
-
-    setHistory((prev) => [
-      {
-        type: activeActivity.name,
-        icon: activeActivity.icon,
-        timestamp: `Today, ${now}`,
-        notes: customNote.trim() || `Conquered a craving using ${activeActivity.name}!`,
-      },
-      ...prev,
-    ]);
-    toast.show(`Urge defeated! +1 Win (${activeActivity.name})`, { variant: "success" });
-    setActiveActivity(null);
-    setCustomNote("");
-  }, [timerRunning, secondsLeft, activeActivity, customNote, confirmForfeitOpen, toast]);
+    setPhase("completed");
+    toast.show("Challenge complete! Tag your trigger to log the win.", { variant: "success" });
+  }, [phase, secondsLeft, activeActivity, confirmForfeitOpen, toast]);
 
   const handleSaveInitialHabit = (e: React.BaseSyntheticEvent) => {
     e.preventDefault();
@@ -154,23 +210,69 @@ function Home({
   };
 
   const handleTriggerPanic = () => {
-    if (allActivities.length === 0) return;
+    if (eligibleActivities.length === 0) return;
     setIsSpinning(true);
     setTimeout(() => {
-      const randomIndex = Math.floor(Math.random() * allActivities.length);
-      const selected = allActivities[randomIndex];
+      const randomIndex = Math.floor(Math.random() * eligibleActivities.length);
+      const selected = eligibleActivities[randomIndex];
 
       setActiveActivity(selected);
+      setReadySeconds(5);
       setSecondsLeft(selected.duration);
+      setSelectedTrigger("");
       setIsSpinning(false);
-      setTimerRunning(true);
-    }, 800);
+      setPhase("ready");
+    }, 650);
   };
 
-  const handleAddCustomActivity = (newItem: ActivityItem) => {
+  const handleSwapActivity = () => {
+    const candidates = eligibleActivities.filter((item) => item.id !== activeActivity?.id);
+    const pool = candidates.length > 0 ? candidates : eligibleActivities;
+    if (pool.length === 0) return;
+
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    setActiveActivity(next);
+    setReadySeconds(5);
+    setSecondsLeft(next.duration);
+    setPhase("ready");
+    toast.show(`Switched to ${next.name}`, { variant: "info" });
+  };
+
+    const handleStartSpecificActivity = (item: ActivityItem) => {
+    setActiveActivity(item);
+    setReadySeconds(5);
+    setSecondsLeft(item.duration);
+    setSelectedTrigger("");
+    setPhase("ready");
+  };
+
+
+  const handleSaveVictory = () => {
+    if (!activeActivity) return;
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    onAddWin({
+      type: activeActivity.name,
+      icon: activeActivity.icon,
+      timestamp: `Today, ${now}`,
+      notes: selectedTrigger
+        ? `Overcame ${selectedTrigger.toLowerCase()} trigger with ${activeActivity.name}`
+        : `Conquered a craving using ${activeActivity.name}!`,
+      duration: activeActivity.duration,
+      trigger: selectedTrigger || undefined,
+    });
+
+    toast.show(`Urge defeated! +1 Win (${activeActivity.name})`, { variant: "success" });
+    setActiveActivity(null);
+    setSelectedTrigger("");
+    setPhase("idle");
+  };
+
+    const handleAddCustomActivity = (newItem: ActivityItem) => {
     setCustomActivities((prev) => [...prev, newItem]);
     setAddModalOpen(false);
-    toast.show(`Added "${newItem.name}" to your detour pool!`, { variant: "success" });
+    toast.show(`Added "${newItem.name}" and starting now!`, { variant: "success" });
+    handleStartSpecificActivity(newItem);
   };
 
   const handleDeleteCustomActivity = (id: string) => {
@@ -180,33 +282,14 @@ function Home({
 
   const handleConfirmForfeit = () => {
     setConfirmForfeitOpen(false);
-    setTimerRunning(false);
+    setPhase("idle");
     setActiveActivity(null);
-    setCustomNote("");
+    setSelectedTrigger("");
     toast.show("Challenge forfeited. Ready whenever you want to try again.", { variant: "info" });
   };
 
-  const handleConfirmDelete = () => {
-    if (deleteIndex === null) return;
-    setHistory((prev) => prev.filter((_, index) => index !== deleteIndex));
-    setDeleteIndex(null);
-    toast.show("Victory log removed.", { variant: "info" });
-  };
-
-  const filteredHistory = history
-    .map((log, originalIndex) => ({ log, originalIndex }))
-    .filter(({ log }) => {
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        log.type.toLowerCase().includes(q) ||
-        log.notes.toLowerCase().includes(q)
-      );
-    });
-
   return (
-    <>
-      {/* Shows ONLY when user hasn't entered a habit yet; disappears automatically once saved! */}
+    <div className="mx-auto w-full max-w-xl">
       {!targetHabit && (
         <div className="p-4 sm:p-5 border border-mint/30 rounded-lg bg-mint-soft/45 text-ink mb-5 shadow-sm">
           <form onSubmit={handleSaveInitialHabit} className="flex flex-col sm:flex-row gap-3 sm:items-end">
@@ -236,216 +319,260 @@ function Home({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <PageHeader title="Urge Control Hub" />
+      {/* Focused Single-Screen Detour Hub */}
+      <div className="p-5 sm:p-7 border border-line rounded-lg bg-paper text-ink shadow-sm transition-colors flex flex-col justify-between min-h-100">
+        {phase === "idle" && (
+          <div className="mb-4">
+            <Tabs
+              active={leftTab}
+              onChange={setLeftTab}
+              tabs={[
+                { key: "detour", label: "Break Craving" },
+                { key: "pool", label: `Detour Pool (${allActivities.length})` },
+              ]}
+            />
+          </div>
+        )}
 
-        {/* Compact, non-intrusive habit indicator that opens Profile */}
-        <button
-          type="button"
-          className="text-xs font-semibold px-3 py-1.5 rounded-full bg-mint-soft/70 hover:bg-mint-soft text-mint-deep border border-mint/25 transition-colors cursor-pointer truncate max-w-full"
-        >
-          {targetHabit ? `🎯 Fighting: ${targetHabit}` : "+ Set habit in Profile"}
-        </button>
-      </div>
+        {phase === "ready" && activeActivity ? (
+          <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
+            <div>
+              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
+                Get Ready · Starts in {readySeconds}s
+              </span>
 
-      {/* Primary 2-Column Dashboard Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
-        {/* Left Card: Detour Machine + Detour Pool Tabs */}
-        <div className="p-6 border border-line rounded-lg bg-paper text-ink shadow-sm transition-colors flex flex-col justify-between lg:min-h-105">
-          {!activeActivity && (
-            <div className="mb-4">
-              <Tabs
-                active={leftTab}
-                onChange={setLeftTab}
-                tabs={[
-                  { key: "detour", label: "Break Craving" },
-                  { key: "pool", label: `Detour Pool (${allActivities.length})` },
-                ]}
-              />
-            </div>
-          )}
+              <div className="mt-5 text-5xl">{activeActivity.icon}</div>
+              <h2 className="text-xl sm:text-2xl font-bold mt-2 text-ink">
+                {activeActivity.name}
+              </h2>
+              <span className="inline-block mt-1 text-xs font-bold px-2.5 py-0.5 rounded bg-panel border border-line text-muted">
+                Duration: {formatDurationBadge(activeActivity.duration)}
+              </span>
 
-          {activeActivity ? (
-            <div className="animate-sdk-slide-up py-2 flex flex-col justify-between h-full">
-              <div className="text-center">
-                <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-md border border-mint/25">
-                  Active Challenge: {activeActivity.name}
-                </span>
-
-                <div className="my-6 mx-auto w-28 h-28 rounded-full border-4 border-mint flex items-center justify-center bg-mint-soft/40 scale-105 animate-pulse transition-transform duration-1000">
-                  <span className="text-3xl font-bold font-display text-ink">
-                    {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-                  </span>
-                </div>
-
-                <div className="text-4xl mb-2">{activeActivity.icon}</div>
-                <p className="text-sm font-medium mb-5 text-ink px-4 leading-relaxed">
-                  {activeActivity.hint}
-                </p>
-              </div>
-
-              <div className="text-left">
-                <label
-                  htmlFor="reflection-note"
-                  className="block text-xs font-semibold text-muted mb-1"
-                >
-                  Quick Reflection (optional):
-                </label>
-                <textarea
-                  id="reflection-note"
-                  rows={2}
-                  value={customNote}
-                  onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="How are you standing ground right now?"
-                  className="w-full p-2.5 mb-4 border border-line rounded-sm bg-panel text-ink text-sm placeholder-muted focus:outline-hidden focus:ring-2 focus:ring-mint resize-none"
-                />
-
-                <div className="text-center">
-                  <button
-                    onClick={() => setConfirmForfeitOpen(true)}
-                    className="min-h-11 px-4 py-2 border border-line text-danger hover:bg-danger-soft text-xs font-bold rounded-sm transition-colors cursor-pointer"
-                  >
-                    Forfeit Challenge
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : leftTab === "detour" ? (
-            <div className="my-auto text-center py-6">
-              <h2 className="text-2xl font-bold mb-2 tracking-tight">Feeling an Urge?</h2>
-              <p className="text-sm text-muted mb-8 max-w-sm mx-auto">
-                Do not let the habit win. Click below to roll a random exercise from your{" "}
-                <strong>{allActivities.length} active detours</strong>.
+              <p className="text-sm font-medium mt-4 mb-5 text-ink px-4 leading-relaxed">
+                {activeActivity.hint}
               </p>
 
+              <div className="mx-auto w-20 h-20 rounded-full border-4 border-dashed border-mint flex items-center justify-center bg-mint-soft/30 animate-pulse">
+                <span className="text-3xl font-bold font-display text-mint-deep">
+                  {readySeconds}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
               <button
-                onClick={handleTriggerPanic}
-                disabled={isSpinning}
-                className="min-h-12 w-full max-w-xs mx-auto py-4 bg-danger hover:bg-danger/90 text-white text-lg font-bold rounded-sm transition-colors shadow-sm tracking-wide cursor-pointer uppercase flex items-center justify-center gap-2"
+                type="button"
+                onClick={() => {
+                  setSecondsLeft(activeActivity.duration);
+                  setPhase("active");
+                }}
+                className="min-h-11 px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer"
               >
-                {isSpinning ? <span>Selecting Detour... 🎲</span> : <>💥 Break Craving Now 🎲</>}
+                Start Now →
+              </button>
+              <button
+                type="button"
+                onClick={handleSwapActivity}
+                className="min-h-11 px-4 py-2 bg-mint-soft hover:bg-mint/20 border border-mint/35 text-mint-deep text-xs font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                🎲 Swap Exercise
               </button>
             </div>
-          ) : (
-            <div className="flex flex-col flex-1 justify-between">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <p className="text-xs text-muted">
-                  Activities rolled when you hit <strong>Break Craving Now</strong>:
-                </p>
+          </div>
+                ) : phase === "active" && activeActivity ? (
+          <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
+            <div>
+              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-md border border-mint/25">
+                In Progress: {activeActivity.name}
+              </span>
+
+              <div className="my-6 mx-auto w-32 h-32 rounded-full border-4 border-mint flex flex-col items-center justify-center bg-mint-soft/40 scale-105 animate-pulse transition-transform duration-1000">
+                <span className="text-3xl font-bold font-display text-ink">
+                  {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                </span>
+                <span className="text-[10px] uppercase font-bold text-mint-deep mt-0.5">
+                  Stay Focused
+                </span>
+              </div>
+
+              <div className="text-4xl mb-2">{activeActivity.icon}</div>
+              <p className="text-sm font-medium mb-6 text-ink px-4 leading-relaxed">
+                {activeActivity.hint}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSwapActivity}
+                className="min-h-11 px-4 py-2 bg-mint-soft hover:bg-mint/20 border border-mint/35 text-mint-deep text-xs font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                🎲 Swap Exercise
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmForfeitOpen(true)}
+                className="min-h-11 px-4 py-2 border border-line text-danger hover:bg-danger-soft text-xs font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                Forfeit Challenge
+              </button>
+            </div>
+          </div>
+        ) : phase === "completed" && activeActivity ? (
+          <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
+            <div>
+              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
+                🎉 Craving Interrupted!
+              </span>
+
+              <div className="mt-4 text-4xl">{activeActivity.icon}</div>
+              <h2 className="text-xl font-bold mt-2 text-ink">
+                You completed {activeActivity.name}!
+              </h2>
+              <p className="text-xs text-muted mt-1 mb-5 max-w-sm mx-auto">
+                Tap what triggered your craving this time to track your patterns:
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-left max-w-md mx-auto">
+                {TRIGGER_OPTIONS.map((t) => {
+                  const active = selectedTrigger === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSelectedTrigger(active ? "" : t.id)}
+                      aria-pressed={active}
+                      className={`min-h-11 px-3 py-2 rounded-sm text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center ${
+                        active
+                          ? "bg-mint text-white border-mint shadow-xs"
+                          : "bg-panel text-ink border-line hover:border-mint/50"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSaveVictory}
+                className="min-h-11 w-full sm:w-auto px-6 py-2.5 bg-mint hover:bg-mint-deep text-white text-sm font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                {selectedTrigger ? `Log Win (${selectedTrigger})` : "Log Win & Finish"}
+              </button>
+            </div>
+          </div>
+        ) : leftTab === "detour" ? (
+          <div className="my-auto text-center py-4 sm:py-6">
+            <div className="mb-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setPublicOnly((prev) => !prev)}
+                aria-pressed={publicOnly}
+                className={`min-h-9 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                  publicOnly
+                    ? "bg-mint-soft text-mint-deep border-mint"
+                    : "bg-panel text-muted border-line hover:text-ink"
+                }`}
+              >
+                {publicOnly
+                  ? `🚌 Public Mode: ON (${eligibleActivities.length} discreet)`
+                  : `🏠 All Exercises (${allActivities.length}) · Tap for Public Mode`}
+              </button>
+            </div>
+
+            <h2 className="text-2xl font-bold mb-2 tracking-tight">Feeling an Urge?</h2>
+            <p className="text-sm text-muted mb-6 sm:mb-8 max-w-sm mx-auto">
+              Do not let the habit win. Tap below to roll a random exercise from your{" "}
+              <strong>{eligibleActivities.length} active detours</strong>.
+            </p>
+
+            <button
+              onClick={handleTriggerPanic}
+              disabled={isSpinning}
+              className="min-h-12 w-full max-w-xs mx-auto py-4 bg-danger hover:bg-danger/90 text-white text-lg font-bold rounded-sm transition-colors shadow-sm tracking-wide cursor-pointer uppercase flex items-center justify-center gap-2"
+            >
+              {isSpinning ? <span>Selecting Detour... 🎲</span> : <>💥 Break Craving Now 🎲</>}
+            </button>
+
+            {winCount > 0 && (
+              <div className="mt-6">
                 <button
-                  onClick={() => setAddModalOpen(true)}
-                  className="min-h-9 px-3 py-1.5 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
+                  type="button"
+                  onClick={onViewVictories}
+                  className="text-xs font-bold text-mint-deep hover:underline cursor-pointer"
                 >
-                  + Add Custom
+                  🛡️ {winCount} {winCount === 1 ? "Urge" : "Urges"} Beaten — View Victory Feed →
                 </button>
               </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col flex-1 justify-between">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <p className="text-xs text-muted">
+                Activities rolled when you hit <strong>Break Craving Now</strong>:
+              </p>
+              <button
+                onClick={() => setAddModalOpen(true)}
+                className="min-h-9 px-3 py-1.5 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
+              >
+                + Add Custom
+              </button>
+            </div>
 
-              <ul className="flex flex-col gap-2 p-0 m-0 list-none overflow-y-auto max-h-65">
-                {allActivities.map((item) => (
-                  <li
-                    key={item.id}
-                    className="p-2.5 border border-line rounded-sm bg-panel flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-xl shrink-0">{item.icon}</span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-ink truncate">{item.name}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-mint-soft text-mint-deep font-bold shrink-0">
-                            {item.duration >= 60
-                              ? `${Math.floor(item.duration / 60)}m${item.duration % 60 ? ` ${item.duration % 60}s` : ""}`
-                              : `${item.duration}s`}
+            <ul className="flex flex-col gap-2 p-0 m-0 list-none overflow-y-auto max-h-80">
+              {allActivities.map((item) => (
+                <li
+                  key={item.id}
+                  className="p-2.5 border border-line rounded-sm bg-panel flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-xl shrink-0">{item.icon}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-ink truncate">{item.name}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-mint-soft text-mint-deep font-bold shrink-0">
+                          {formatDurationBadge(item.duration)}
+                        </span>
+                        {item.isPublicFriendly && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-paper border border-line text-muted font-semibold shrink-0">
+                            🚌 Anywhere
                           </span>
-                        </div>
-                        <p className="text-xs text-muted truncate">{item.hint}</p>
+                        )}
                       </div>
+                      <p className="text-xs text-muted truncate">{item.hint}</p>
                     </div>
-
-                    {item.isCustom && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
-                        onClick={() => handleDeleteCustomActivity(item.id)}
-                        className="text-xs px-2 py-1 text-danger hover:bg-danger-soft rounded-sm font-semibold shrink-0 cursor-pointer"
+                        type="button"
+                        onClick={() => handleStartSpecificActivity(item)}
+                        className="min-h-8 text-xs px-2.5 py-1 bg-mint-soft hover:bg-mint/20 text-mint-deep border border-mint/30 rounded-sm font-bold cursor-pointer transition-colors"
                       >
-                        Remove
+                        ▶ Start
                       </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        {/* Right Card: Victory Feed Grid Log */}
-        <div className="p-6 border border-mint/25 rounded-lg bg-mint-soft/25 text-ink shadow-sm transition-colors flex flex-col lg:min-h-95">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="text-xl font-bold tracking-tight">Your Victory Feed</h2>
-            {history.length > 0 && (
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-mint-soft text-mint-deep border border-mint/20">
-                {history.length} {history.length === 1 ? "Win" : "Wins"}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-muted mb-4">
-            Every item logged here marks a moment you chose resistance over habit.
-          </p>
-
-          {history.length > 1 && (
-            <div className="mb-3">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Filter wins by activity or note..."
-              />
-            </div>
-          )}
-
-          <div className="flex-1 overflow-y-auto max-h-75">
-            {history.length === 0 ? (
-              <div className="border border-dashed border-mint/40 bg-paper/70 rounded-md p-8 text-center my-4">
-                <p className="text-muted italic text-sm">
-                  Your victory log is empty. Hit <strong>Break Craving Now</strong> when an urge strikes to record your first win!
-                </p>
-              </div>
-            ) : filteredHistory.length === 0 ? (
-              <div className="border border-dashed border-line bg-paper/70 rounded-md p-6 text-center my-4">
-                <p className="text-muted italic text-sm">No victories match "{searchQuery}".</p>
-              </div>
-            ) : (
-              <ul className="flex flex-col gap-3 p-0 m-0 list-none">
-                {filteredHistory.map(({ log, originalIndex }) => (
-                  <li
-                    key={originalIndex}
-                    className="p-3 bg-paper border border-mint/25 rounded-sm flex items-center justify-between shadow-xs animate-sdk-slide-up"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-2xl shrink-0">{log.icon || "🛡️"}</span>
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm md:text-base font-bold font-display text-ink truncate">
-                            {log.type}
-                          </span>
-                          <span className="text-[10px] text-muted shrink-0">{log.timestamp}</span>
-                        </div>
-                        <span className="text-xs text-muted italic truncate">"{log.notes}"</span>
-                      </div>
                     </div>
+                  </div>
 
+                  {item.isCustom && (
                     <button
-                      onClick={() => setDeleteIndex(originalIndex)}
-                      className="min-h-9 text-xs px-2.5 py-1 text-danger hover:bg-danger-soft rounded-sm font-semibold shrink-0 ml-3 transition-colors cursor-pointer"
+                      onClick={() => handleDeleteCustomActivity(item.id)}
+                      className="text-xs px-2 py-1 text-danger hover:bg-danger-soft rounded-sm font-semibold shrink-0 cursor-pointer"
                     >
-                      Delete
+                      Remove
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Custom Detour Modal */}
       {addModalOpen && (
         <AddCustomDetourModal
           onAdd={handleAddCustomActivity}
@@ -453,7 +580,6 @@ function Home({
         />
       )}
 
-      {/* Accessible Confirmation Dialogs */}
       <ConfirmDialog
         open={confirmForfeitOpen}
         title="Forfeit Active Challenge?"
@@ -463,16 +589,6 @@ function Home({
         onConfirm={handleConfirmForfeit}
         onCancel={() => setConfirmForfeitOpen(false)}
       />
-
-      <ConfirmDialog
-        open={deleteIndex !== null}
-        title="Delete Victory Log?"
-        message="This will permanently remove this win from your Victory Feed."
-        confirmLabel="Delete Win"
-        variant="danger"
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setDeleteIndex(null)}
-      />
-    </>
+    </div>
   );
 }

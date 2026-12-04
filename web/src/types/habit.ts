@@ -4,6 +4,7 @@ export interface ActivityItem {
   icon: string;
   hint: string;
   duration: number;
+  isPublicFriendly?: boolean;
   isCustom?: boolean;
 }
 
@@ -12,4 +13,6 @@ export interface VictoryLog {
   icon: string;
   timestamp: string;
   notes: string;
+  duration?: number;
+  trigger?: string;
 }

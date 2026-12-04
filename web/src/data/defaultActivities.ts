@@ -1,46 +1,103 @@
 import type { ActivityItem } from "../types/habit";
 
 export const DEFAULT_ACTIVITIES: ActivityItem[] = [
-  { 
-    id: "box-breathing", 
-    name: "5-Min Box Breathing", 
-    icon: "🫁", 
-    hint: "Breathe in deeply for 4s... Hold for 4s... Breathe out for 4s...", 
-    duration: 300 
-    },
-  { 
-    id: "focus-reset", 
-    name: "5-Min Focus Reset", 
-    icon: "🧘", 
-    hint: "Close your eyes. Focus strictly on your present physical touchpoints.", 
-    duration: 300 
-    },
-  { 
-    id: "push-ups", 
-    name: "30 Fast Push-Ups", 
-    icon: "💪", 
-    hint: "Drop down right now and crank out reps until the clock strikes zero!", 
-    duration: 300 
-    },
-  { 
-    id: "plank", 
-    name: "60-Second Plank", 
-    icon: "⏳", 
-    hint: "Lock your core tight, keep a flat spine, and hold your ground!", 
-    duration: 60 
-    },
-  { 
-    id: "cold-water", 
-    name: "Chug a Cold Glass of Water", 
-    icon: "💧", 
-    hint: "Walk to the kitchen, pour an ice-cold glass, and drink the whole thing slowly.", 
-    duration: 120 
-    },
-  { 
-    id: "gratitude", 
-    name: "Write 3 Gratitude Points", 
-    icon: "📝", 
-    hint: "Name 3 things you are grateful for right now to shift your mindset.", 
-    duration: 300 
-    },
-]; 
+  // Discreet / Public-Friendly Options (8)
+  {
+    id: "box-breathing",
+    name: "5-Min Box Breathing",
+    icon: "🫁",
+    hint: "Inhale for 4s... Hold for 4s... Exhale for 4s... Hold for 4s.",
+    duration: 300,
+    isPublicFriendly: true,
+  },
+  {
+    id: "focus-reset",
+    name: "3-Min Focus Reset",
+    icon: "🧘",
+    hint: "Close your eyes or soften your gaze. Focus strictly on your breathing.",
+    duration: 180,
+    isPublicFriendly: true,
+  },
+  {
+    id: "5-4-3-2-1",
+    name: "5-4-3-2-1 Sensory Grounding",
+    icon: "👀",
+    hint: "Name 5 things you see, 4 you feel, 3 you hear, 2 you smell, and 1 you taste.",
+    duration: 90,
+    isPublicFriendly: true,
+  },
+  {
+    id: "cold-water",
+    name: "Sip Cold Water Slowly",
+    icon: "💧",
+    hint: "Take slow, mindful sips of cold water and focus on the cooling sensation.",
+    duration: 60,
+    isPublicFriendly: true,
+  },
+  {
+    id: "gratitude",
+    name: "Write 3 Gratitude Points",
+    icon: "📝",
+    hint: "Jot down or mentally list 3 things you are grateful for right now.",
+    duration: 120,
+    isPublicFriendly: true,
+  },
+  {
+    id: "shoulder-roll",
+    name: "Seated Neck & Shoulder Release",
+    icon: "🪑",
+    hint: "Drop your shoulders away from your ears and roll them slowly backward 10 times.",
+    duration: 60,
+    isPublicFriendly: true,
+  },
+  {
+    id: "physiological-sigh",
+    name: "60-Sec Double-Inhale Sighs",
+    icon: "🌬️",
+    hint: "Take two quick inhales through your nose, then one long, slow exhale through your mouth.",
+    duration: 60,
+    isPublicFriendly: true,
+  },
+  {
+    id: "future-self",
+    name: "2-Min Future-Self Check-In",
+    icon: "🧭",
+    hint: "Picture how proud you will feel 10 minutes from now after riding out this urge.",
+    duration: 120,
+    isPublicFriendly: true,
+  },
+
+  // Active / Physical Options (4)
+  {
+    id: "push-ups",
+    name: "45-Sec Fast Push-Ups",
+    icon: "💪",
+    hint: "Drop down right now and crank out reps until the clock strikes zero!",
+    duration: 45,
+    isPublicFriendly: false,
+  },
+  {
+    id: "plank",
+    name: "60-Second Plank",
+    icon: "⏳",
+    hint: "Lock your core tight, keep a flat spine, and hold your ground!",
+    duration: 60,
+    isPublicFriendly: false,
+  },
+  {
+    id: "brisk-walk",
+    name: "3-Min Brisk Walk",
+    icon: "🚶",
+    hint: "Step away from your current spot and walk at a brisk pace until time is up.",
+    duration: 180,
+    isPublicFriendly: false,
+  },
+  {
+    id: "squats",
+    name: "45-Sec Bodyweight Squats",
+    icon: "🦵",
+    hint: "Stand tall and do steady, controlled squats to burn off nervous energy.",
+    duration: 45,
+    isPublicFriendly: false,
+  },
+];

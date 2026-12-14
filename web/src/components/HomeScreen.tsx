@@ -2,26 +2,12 @@ import { useEffect, useId, useState } from "react";
 import { ConfirmDialog, Shell, Tabs, useToast, } from "@freeappstore/sdk/ui";
 import { DEFAULT_ACTIVITIES } from "../data/defaultActivities";
 import type { ActivityItem, VictoryLog } from "../types/habit";
+import { TRIGGER_OPTIONS, formatDurationBadge, getActiveVisualCue, pickSmartDetour } from "../utils/detourHelpers.ts";
 import { AddCustomDetourModal } from "../components/AddCustomDetourModal.tsx";
 
 
-const TRIGGER_OPTIONS = [
-  { id: "Stress", label: "😰 Stress" },
-  { id: "Boredom", label: "😑 Boredom" },
-  { id: "Late Night", label: "🌙 Late Night" },
-  { id: "Tired", label: "😫 Tired" },
-  { id: "Social", label: "👥 Social" },
-  { id: "Routine Cue", label: "⚡ Routine Cue" },
-];
-
 type ChallengePhase = "idle" | "ready" | "active" | "completed";
 
-function formatDurationBadge(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  const mins = Math.floor(seconds / 60);
-  const rem = seconds % 60;
-  return rem ? `${mins}m ${rem}s` : `${mins}m`;
-}
 
 interface HomeScreenProps {
   targetHabit: string;
@@ -51,6 +37,15 @@ export function HomeScreen({
     }
   });
 
+  const [customTriggers, setCustomTriggers] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("rewired_custom_triggers");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [leftTab, setLeftTab] = useState("detour");
   const [publicOnly, setPublicOnly] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -60,19 +55,11 @@ export function HomeScreen({
   const [isSpinning, setIsSpinning] = useState(false);
   const [readySeconds, setReadySeconds] = useState(5);
   const [secondsLeft, setSecondsLeft] = useState(60);
+  const [preTrigger, setPreTrigger] = useState<string>("");
   const [selectedTrigger, setSelectedTrigger] = useState<string>("");
-  const [confirmForfeitOpen, setConfirmForfeitOpen] = useState(false);
-
-  const [customTriggers, setCustomTriggers] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("rewired_custom_triggers");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
   const [showCustomTriggerInput, setShowCustomTriggerInput] = useState(false);
   const [customTriggerText, setCustomTriggerText] = useState("");
+  const [confirmForfeitOpen, setConfirmForfeitOpen] = useState(false);
 
   const allActivities = [...DEFAULT_ACTIVITIES, ...customActivities];
   const eligibleActivities = publicOnly
@@ -130,16 +117,21 @@ export function HomeScreen({
     if (eligibleActivities.length === 0) return;
     setIsSpinning(true);
     setTimeout(() => {
-      const randomIndex = Math.floor(Math.random() * eligibleActivities.length);
-      const selected = eligibleActivities[randomIndex];
+      const selected = pickSmartDetour(eligibleActivities, preTrigger || undefined);
+      if (!selected) {
+        setIsSpinning(false);
+        return;
+      }
 
       setActiveActivity(selected);
       setReadySeconds(5);
       setSecondsLeft(selected.duration);
-      setSelectedTrigger("");
+      setSelectedTrigger(preTrigger);
+      setCustomTriggerText("");
+      setShowCustomTriggerInput(false);
       setIsSpinning(false);
       setPhase("ready");
-    }, 650);
+    }, 600);
   };
 
   const handleSwapActivity = () => {
@@ -219,6 +211,10 @@ export function HomeScreen({
     toast.show("Challenge forfeited. Ready whenever you want to try again.", { variant: "info" });
   };
 
+  const activeTriggerLabel = showCustomTriggerInput
+    ? customTriggerText.trim()
+    : selectedTrigger;
+
   return (
     <div className="mx-auto w-full max-w-xl">
       {!targetHabit && (
@@ -291,6 +287,17 @@ export function HomeScreen({
               </div>
             </div>
 
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
+                Get Ready · Starts in {readySeconds}s
+              </span>
+              {preTrigger && (
+                <span className="text-xs font-bold px-2.5 py-1 bg-panel text-mint-deep rounded-full border border-mint/25">
+                  Matched for {preTrigger}
+                </span>
+              )}
+            </div>
+
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
@@ -318,14 +325,59 @@ export function HomeScreen({
                 In Progress: {activeActivity.name}
               </span>
 
-              <div className="my-6 mx-auto w-32 h-32 rounded-full border-4 border-mint flex flex-col items-center justify-center bg-mint-soft/40 scale-105 animate-pulse transition-transform duration-1000">
-                <span className="text-3xl font-bold font-display text-ink">
-                  {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-                </span>
-                <span className="text-[10px] uppercase font-bold text-mint-deep mt-0.5">
-                  Stay Focused
-                </span>
-              </div>
+              {(() => {
+                const cue = getActiveVisualCue(activeActivity, secondsLeft);
+                const progress =
+                  activeActivity.duration > 0
+                    ? Math.max(0, Math.min(1, secondsLeft / activeActivity.duration))
+                    : 0;
+                const radius = 62;
+                const circumference = 2 * Math.PI * radius;
+                const strokeDashoffset = circumference * (1 - progress);
+
+                return (
+                  <div
+                    className={`my-6 mx-auto relative w-36 h-36 flex items-center justify-center transition-transform duration-1000 ease-in-out ${cue.scaleClass}`}
+                  >
+                    <svg
+                      className="w-full h-full -rotate-90"
+                      viewBox="0 0 144 144"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="72"
+                        cy="72"
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        className="text-mint/20"
+                      />
+                      <circle
+                        cx="72"
+                        cy="72"
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeDashoffset}
+                        className="text-mint transition-all duration-1000 ease-linear"
+                      />
+                    </svg>
+
+                    <div className="absolute inset-3 rounded-full bg-mint-soft/45 flex flex-col items-center justify-center px-2">
+                      <span className="text-3xl font-bold font-display text-ink leading-none">
+                        {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                      </span>
+                      <span className="text-[11px] uppercase font-extrabold text-mint-deep mt-1.5 tracking-wide">
+                        {cue.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="text-4xl mb-2">{activeActivity.icon}</div>
               <p className="text-sm font-medium mb-6 text-ink px-4 leading-relaxed">
@@ -463,17 +515,43 @@ export function HomeScreen({
             </div>
 
             <h2 className="text-2xl font-bold mb-2 tracking-tight">Feeling an Urge?</h2>
-            <p className="text-sm text-muted mb-6 sm:mb-8 max-w-sm mx-auto">
-              Do not let the habit win. Tap below to roll a random exercise from your{" "}
-              <strong>{eligibleActivities.length} active detours</strong>.
+            <p className="text-sm text-muted mb-4 max-w-sm mx-auto">
+              {preTrigger
+                ? `Smart-matching an exercise to beat your ${preTrigger.toLowerCase()} trigger:`
+                : "Optionally pick what sparked the urge, or tap below for an instant detour:"}
             </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-1.5 mb-6 max-w-md mx-auto">
+              {TRIGGER_OPTIONS.map((t) => {
+                const isSelected = preTrigger === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPreTrigger(isSelected ? "" : t.id)}
+                    aria-pressed={isSelected}
+                    className={`min-h-8 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-mint text-white border-mint shadow-xs"
+                        : "bg-panel text-muted border-line hover:text-ink hover:border-mint/40"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               onClick={handleTriggerPanic}
               disabled={isSpinning}
               className="min-h-12 w-full max-w-xs mx-auto py-4 bg-danger hover:bg-danger/90 text-white text-lg font-bold rounded-sm transition-colors shadow-sm tracking-wide cursor-pointer uppercase flex items-center justify-center gap-2"
             >
-              {isSpinning ? <span>Selecting Detour... 🎲</span> : <>💥 Break Craving Now 🎲</>}
+              {isSpinning ? (
+                <span>{preTrigger ? `Matching for ${preTrigger}... 🎯` : "Selecting Detour... 🎲"}</span>
+              ) : (
+                <>💥 Break Craving Now 🎲</>
+              )}
             </button>
 
             {winCount > 0 && (

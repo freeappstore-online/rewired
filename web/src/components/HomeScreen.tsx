@@ -12,17 +12,13 @@ type ChallengePhase = "idle" | "ready" | "active" | "completed";
 interface HomeScreenProps {
   targetHabit: string;
   onSaveHabit: (habit: string) => void;
-  winCount: number;
   onAddWin: (win: VictoryLog) => void;
-  onViewVictories: () => void;
 }
 
 export function HomeScreen({
   targetHabit,
   onSaveHabit,
-  winCount,
   onAddWin,
-  onViewVictories,
 }: HomeScreenProps) {
   const toast = useToast();
   const habitInputId = useId();
@@ -553,18 +549,6 @@ export function HomeScreen({
                 <>💥 Break Craving Now 🎲</>
               )}
             </button>
-
-            {winCount > 0 && (
-              <div className="mt-6">
-                <button
-                  type="button"
-                  onClick={onViewVictories}
-                  className="text-xs font-bold text-mint-deep hover:underline cursor-pointer"
-                >
-                  🛡️ {winCount} {winCount === 1 ? "Urge" : "Urges"} Beaten — View Victory Feed →
-                </button>
-              </div>
-            )}
           </div>
         ) : (
           <div className="flex flex-col flex-1 justify-between">

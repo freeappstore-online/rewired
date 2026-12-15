@@ -154,7 +154,14 @@ export function HomeScreen({
 
   const handleSaveVictory = () => {
     if (!activeActivity) return;
-    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const formattedTimestamp = new Date().toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
 
     const finalTrigger = showCustomTriggerInput
       ? customTriggerText.trim()
@@ -171,7 +178,7 @@ export function HomeScreen({
     onAddWin({
       type: activeActivity.name,
       icon: activeActivity.icon,
-      timestamp: `Today, ${now}`,
+      timestamp: formattedTimestamp,
       notes: finalTrigger
         ? `Overcame ${finalTrigger.toLowerCase()} trigger with ${activeActivity.name}`
         : `Conquered a craving using ${activeActivity.name}!`,
@@ -206,10 +213,6 @@ export function HomeScreen({
     setSelectedTrigger("");
     toast.show("Challenge forfeited. Ready whenever you want to try again.", { variant: "info" });
   };
-
-  const activeTriggerLabel = showCustomTriggerInput
-    ? customTriggerText.trim()
-    : selectedTrigger;
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -257,12 +260,19 @@ export function HomeScreen({
           </div>
         )}
 
-        {phase === "ready" && activeActivity ? (
+          {phase === "ready" && activeActivity ? (
           <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
             <div>
-              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
-                Get Ready · Starts in {readySeconds}s
-              </span>
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
+                  Get Ready · Starts in {readySeconds}s
+                </span>
+                {preTrigger && (
+                  <span className="text-xs font-bold px-2.5 py-1 bg-panel text-mint-deep rounded-full border border-mint/25">
+                    Matched for {preTrigger}
+                  </span>
+                )}
+              </div>
 
               <div className="mt-5 text-5xl">{activeActivity.icon}</div>
               <h2 className="text-xl sm:text-2xl font-bold mt-2 text-ink">
@@ -281,17 +291,6 @@ export function HomeScreen({
                   {readySeconds}
                 </span>
               </div>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
-                Get Ready · Starts in {readySeconds}s
-              </span>
-              {preTrigger && (
-                <span className="text-xs font-bold px-2.5 py-1 bg-panel text-mint-deep rounded-full border border-mint/25">
-                  Matched for {preTrigger}
-                </span>
-              )}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

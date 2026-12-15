@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { initApp } from "@freeappstore/sdk";
 import { Shell } from "@freeappstore/sdk/ui";
 import { HomeScreen } from "./components/HomeScreen.tsx";
-import { InsightsScreen } from "./components/InsightsScreen";
+import { ProgressScreen } from "./components/ProgressScreen";
 import { ProfileScreen } from "./components/ProfileScreen.tsx";
-import { VictoriesScreen } from "./components/VictoriesScreen";
 import type { VictoryLog } from "./types/habit";
 
 // "rewired" is replaced by the CLI scaffold or deployment flow with this app's id.
@@ -13,7 +12,6 @@ export const fas = initApp({ appId: "rewired" });
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
 
-  // Lift targetHabit to App so both Home and ProfilePage share live updates
   const [targetHabit, setTargetHabit] = useState<string>(() => {
     return localStorage.getItem("rewired_target_habit") || "";
   });
@@ -53,8 +51,10 @@ export default function App() {
     setHistory((prev) => [newWin, ...prev]);
   };
 
-  const handleDeleteWin = (indexToRemove: number) => {
-    setHistory((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  const handleUpdateNote = (indexToUpdate: number, newNote: string) => {
+    setHistory((prev) =>
+      prev.map((item, idx) => (idx === indexToUpdate ? { ...item, notes: newNote } : item))
+    );
   };
 
   return (
@@ -63,13 +63,40 @@ export default function App() {
       appName="ReWired"
       nav={[
         { label: "Home", href: "/" },
-        { label: "Victories", href: "/victories" },
-        { label: "Insights", href: "/insights" },
+        { label: "Progress", href: "/progress" },
       ]}
       profileHref="/profile"
       showThemeToggle={false}
       onNavigate={navigate}
-    >
+      renderNav={({ currentPath, onNavigate }) => (
+        <nav aria-label="Main" className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onNavigate("/")}
+            aria-current={currentPath === "/" ? "page" : undefined}
+            className={`min-h-9 px-3.5 py-1.5 rounded-sm text-sm font-bold transition-colors cursor-pointer ${
+              currentPath === "/"
+                ? "bg-mint text-white shadow-xs"
+                : "text-muted hover:text-ink hover:bg-panel"
+            }`}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("/progress")}
+            aria-current={currentPath === "/progress" ? "page" : undefined}
+            className={`min-h-9 px-3.5 py-1.5 rounded-sm text-sm font-bold transition-colors cursor-pointer ${
+              currentPath === "/progress"
+                ? "bg-mint text-white shadow-xs"
+                : "text-muted hover:text-ink hover:bg-panel"
+            }`}
+          >
+            Progress {history.length > 0 ? `(${history.length})` : ""}
+          </button>
+        </nav>
+      )}
+    >  
       <div className="mx-auto w-full max-w-4xl p-4 sm:p-8">
         {path === "/profile" ? (
           <ProfileScreen
@@ -78,25 +105,18 @@ export default function App() {
             onSaveHabit={setTargetHabit}
             onBack={() => navigate("/")}
           />
-        ) : path === "/victories" ? (
-          <VictoriesScreen
-            history={history}
-            onDeleteWin={handleDeleteWin}
-            onGoHome={() => navigate("/")}
-          />
-        ) : path === "/insights" ? (
-          <InsightsScreen
+        ) : path === "/progress" ? (
+          <ProgressScreen
             history={history}
             targetHabit={targetHabit}
+            onUpdateNote={handleUpdateNote}
             onGoHome={() => navigate("/")}
           />
         ) : (
           <HomeScreen
             targetHabit={targetHabit}
             onSaveHabit={setTargetHabit}
-            winCount={history.length}
             onAddWin={handleAddWin}
-            onViewVictories={() => navigate("/victories")}
           />
         )}
       </div>

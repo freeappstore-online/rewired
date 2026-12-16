@@ -154,6 +154,8 @@ img, video, canvas { max-width: 100%; }
   }
 }
 
-@media (pointer: coarse) {
-  :is(input, select, textarea):is(.text-xs, .text-sm, [class*="text-[0."]) { font-size: max(16px, 1rem); }
+@layer base {
+  @media (pointer: coarse) {
+    :is(input, select, textarea):is(.text-xs, .text-sm, [class*="text-[0."]) { font-size: max(16px, 1rem); }
   }
+}

@@ -51,7 +51,6 @@ export function HomeScreen({
   const [isSpinning, setIsSpinning] = useState(false);
   const [readySeconds, setReadySeconds] = useState(5);
   const [secondsLeft, setSecondsLeft] = useState(60);
-  const [preTrigger, setPreTrigger] = useState<string>("");
   const [selectedTrigger, setSelectedTrigger] = useState<string>("");
   const [showCustomTriggerInput, setShowCustomTriggerInput] = useState(false);
   const [customTriggerText, setCustomTriggerText] = useState("");
@@ -113,7 +112,7 @@ export function HomeScreen({
     if (eligibleActivities.length === 0) return;
     setIsSpinning(true);
     setTimeout(() => {
-      const selected = pickSmartDetour(eligibleActivities, preTrigger || undefined);
+      const selected = pickSmartDetour(eligibleActivities);
       if (!selected) {
         setIsSpinning(false);
         return;
@@ -122,7 +121,6 @@ export function HomeScreen({
       setActiveActivity(selected);
       setReadySeconds(5);
       setSecondsLeft(selected.duration);
-      setSelectedTrigger(preTrigger);
       setCustomTriggerText("");
       setShowCustomTriggerInput(false);
       setIsSpinning(false);
@@ -254,7 +252,7 @@ export function HomeScreen({
               onChange={setLeftTab}
               tabs={[
                 { key: "detour", label: "Break Craving" },
-                { key: "pool", label: `Detour Pool (${allActivities.length})` },
+                { key: "pool", label: `Exercises (${allActivities.length})` },
               ]}
             />
           </div>
@@ -267,11 +265,6 @@ export function HomeScreen({
                 <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
                   Get Ready · Starts in {readySeconds}s
                 </span>
-                {preTrigger && (
-                  <span className="text-xs font-bold px-2.5 py-1 bg-panel text-mint-deep rounded-full border border-mint/25">
-                    Matched for {preTrigger}
-                  </span>
-                )}
               </div>
 
               <div className="mt-5 text-5xl">{activeActivity.icon}</div>
@@ -511,31 +504,8 @@ export function HomeScreen({
 
             <h2 className="text-2xl font-bold mb-2 tracking-tight">Feeling an Urge?</h2>
             <p className="text-sm text-muted mb-4 max-w-sm mx-auto">
-              {preTrigger
-                ? `Smart-matching an exercise to beat your ${preTrigger.toLowerCase()} trigger:`
-                : "Optionally pick what sparked the urge, or tap below for an instant detour:"}
+              "Tap below for an instant detour to break the urge"
             </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-1.5 mb-6 max-w-md mx-auto">
-              {TRIGGER_OPTIONS.map((t) => {
-                const isSelected = preTrigger === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setPreTrigger(isSelected ? "" : t.id)}
-                    aria-pressed={isSelected}
-                    className={`min-h-8 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-mint text-white border-mint shadow-xs"
-                        : "bg-panel text-muted border-line hover:text-ink hover:border-mint/40"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
 
             <button
               onClick={handleTriggerPanic}
@@ -543,7 +513,7 @@ export function HomeScreen({
               className="min-h-12 w-full max-w-xs mx-auto py-4 bg-danger hover:bg-danger/90 text-white text-lg font-bold rounded-sm transition-colors shadow-sm tracking-wide cursor-pointer uppercase flex items-center justify-center gap-2"
             >
               {isSpinning ? (
-                <span>{preTrigger ? `Matching for ${preTrigger}... 🎯` : "Selecting Detour... 🎲"}</span>
+                <span>"Selecting Detour... 🎲"</span>
               ) : (
                 <>💥 Break Craving Now 🎲</>
               )}
@@ -553,7 +523,7 @@ export function HomeScreen({
           <div className="flex flex-col flex-1 justify-between">
             <div className="flex items-center justify-between gap-2 mb-3">
               <p className="text-xs text-muted">
-                Activities rolled when you hit <strong>Break Craving Now</strong>:
+                Add custom exercise or tap <strong>Start</strong> now:
               </p>
               <button
                 onClick={() => setAddModalOpen(true)}

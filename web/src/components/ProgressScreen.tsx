@@ -190,35 +190,9 @@ export function ProgressScreen({
                 </div>
               )}
             </div>
-
-            <div className="md:col-span-2 p-5 border border-line rounded-lg bg-paper shadow-xs flex flex-col justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-ink uppercase tracking-wide mb-2">
-                  Go-To Detour
-                </h2>
-                {topActivity && (
-                  <div className="p-3 rounded-sm bg-mint-soft/45 border border-mint/25 flex items-center gap-3">
-                    <span className="text-3xl">{topActivity[1].icon}</span>
-                    <div>
-                      <div className="text-sm font-bold text-ink">{topActivity[0]}</div>
-                      <div className="text-xs text-mint-deep font-semibold">
-                        Completed {topActivity[1].count}{" "}
-                        {topActivity[1].count === 1 ? "time" : "times"}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-line">
-                <p className="text-xs text-muted leading-relaxed">
-                  Tip: Tap <strong>✏️ Edit Note</strong> on any win below to write down what was happening or how you felt afterward.
-                </p>
-              </div>
-            </div>
           </div>
 
-                    {/* Bottom Victory & Reflection Journal Section */}
+          {/* Bottom Victory & Reflection Journal Section */}
           <div className="p-5 border border-line rounded-lg bg-paper shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
@@ -237,40 +211,7 @@ export function ProgressScreen({
                   placeholder="Search notes, triggers, or detours..."
                 />
               </div>
-            </div>
-
-            {/* 1-Tap Trigger Filter Pills */}
-            {sortedTriggers.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 mb-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTriggerFilter("All")}
-                  className={`min-h-8 px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                    selectedTriggerFilter === "All"
-                      ? "bg-mint text-white border-mint"
-                      : "bg-panel text-muted border-line hover:text-ink"
-                  }`}
-                >
-                  All ({totalWins})
-                </button>
-                {sortedTriggers.map(([tName, count]) => (
-                  <button
-                    key={tName}
-                    type="button"
-                    onClick={() =>
-                      setSelectedTriggerFilter(selectedTriggerFilter === tName ? "All" : tName)
-                    }
-                    className={`min-h-8 px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                      selectedTriggerFilter === tName
-                        ? "bg-mint text-white border-mint"
-                        : "bg-panel text-muted border-line hover:text-ink"
-                    }`}
-                  >
-                    {tName} ({count})
-                  </button>
-                ))}
-              </div>
-            )}
+            </div>            
 
             {filteredEntries.length === 0 ? (
               <div className="py-8 text-center">

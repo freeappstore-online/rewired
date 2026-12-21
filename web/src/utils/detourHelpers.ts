@@ -76,3 +76,16 @@ export function getActiveVisualCue(
   if (ratio <= 0.5) return { label: "Halfway There!", scaleClass: "scale-100", isBreathing: false };
   return { label: "Stay Focused", scaleClass: "scale-100", isBreathing: false };
 }
+
+export function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function getYesterdayDateKey(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return getLocalDateKey(d);
+}

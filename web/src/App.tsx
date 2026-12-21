@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 import { initApp } from "@freeappstore/sdk";
 import { Shell } from "@freeappstore/sdk/ui";
-import { HomeScreen } from "./components/HomeScreen.tsx";
+import { ExercisesScreen } from "./components/ExercisesScreen";
+import { HomeScreen } from "./components/HomeScreen";
+import { ProfileScreen } from "./components/ProfileScreen";
 import { ProgressScreen } from "./components/ProgressScreen";
-import { ProfileScreen } from "./components/ProfileScreen.tsx";
-import type { VictoryLog } from "./types/habit";
+import { DEFAULT_ACTIVITIES } from "./data/defaultActivities";
+import type { ActivityItem, VictoryLog } from "./types/habit";
+import { getLocalDateKey, getYesterdayDateKey } from "./utils/detourHelpers";
 
 // "rewired" is replaced by the CLI scaffold or deployment flow with this app's id.
 export const fas = initApp({ appId: "rewired" });
+
+interface CheckInState {
+  streak: number;
+  lastCheckInDate: string;
+}
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -25,6 +33,33 @@ export default function App() {
     }
   });
 
+  const [customActivities, setCustomActivities] = useState<ActivityItem[]>(() => {
+    try {
+      const saved = localStorage.getItem("rewired_custom_activities");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [checkIn, setCheckIn] = useState<CheckInState>(() => {
+    try {
+      const saved = localStorage.getItem("rewired_daily_checkin");
+      if (!saved) return { streak: 0, lastCheckInDate: "" };
+      const parsed: CheckInState = JSON.parse(saved);
+      const today = getLocalDateKey();
+      const yesterday = getYesterdayDateKey();
+      if (parsed.lastCheckInDate === today || parsed.lastCheckInDate === yesterday) {
+        return parsed;
+      }
+      return { streak: 0, lastCheckInDate: parsed.lastCheckInDate };
+    } catch {
+      return { streak: 0, lastCheckInDate: "" };
+    }
+  });
+
+  const [queuedActivity, setQueuedActivity] = useState<ActivityItem | null>(null);
+
   useEffect(() => {
     localStorage.setItem("rewired_target_habit", targetHabit);
   }, [targetHabit]);
@@ -32,6 +67,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("rewired_victory_history", JSON.stringify(history));
   }, [history]);
+
+  useEffect(() => {
+    localStorage.setItem("rewired_custom_activities", JSON.stringify(customActivities));
+  }, [customActivities]);
+
+  useEffect(() => {
+    localStorage.setItem("rewired_daily_checkin", JSON.stringify(checkIn));
+  }, [checkIn]);
 
   // Keep the screen in step with the browser's back and forward buttons.
   useEffect(() => {
@@ -47,6 +90,16 @@ export default function App() {
     setPath(window.location.pathname);
   };
 
+  const todayKey = getLocalDateKey();
+  const checkedInToday = checkIn.lastCheckInDate === todayKey;
+
+  const handleDailyCheckIn = () => {
+    if (checkedInToday) return;
+    const yesterdayKey = getYesterdayDateKey();
+    const nextStreak = checkIn.lastCheckInDate === yesterdayKey ? checkIn.streak + 1 : 1;
+    setCheckIn({ streak: nextStreak, lastCheckInDate: todayKey });
+  };
+
   const handleAddWin = (newWin: VictoryLog) => {
     setHistory((prev) => [newWin, ...prev]);
   };
@@ -57,12 +110,29 @@ export default function App() {
     );
   };
 
+  const handleAddCustomActivity = (newItem: ActivityItem) => {
+    setCustomActivities((prev) => [...prev, newItem]);
+  };
+
+  const handleDeleteCustomActivity = (id: string) => {
+    setCustomActivities((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleStartFromLibrary = (activity: ActivityItem) => {
+    setQueuedActivity(activity);
+    navigate("/");
+  };
+
+  const allActivities = [...DEFAULT_ACTIVITIES, ...customActivities];
+
+
   return (
     <Shell
       app={fas}
       appName="ReWired"
       nav={[
         { label: "Home", href: "/" },
+        { label: "Exercises", href: "/exercises" },
         { label: "Progress", href: "/progress" },
       ]}
       profileHref="/profile"
@@ -74,7 +144,7 @@ export default function App() {
             type="button"
             onClick={() => onNavigate("/")}
             aria-current={currentPath === "/" ? "page" : undefined}
-            className={`min-h-9 px-3.5 py-1.5 rounded-sm text-sm font-bold transition-colors cursor-pointer ${
+            className={`min-h-9 px-2.5 sm:px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
               currentPath === "/"
                 ? "bg-mint text-white shadow-xs"
                 : "text-muted hover:text-ink hover:bg-panel"
@@ -84,15 +154,27 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={() => onNavigate("/exercises")}
+            aria-current={currentPath === "/exercises" ? "page" : undefined}
+            className={`min-h-9 px-2.5 sm:px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              currentPath === "/exercises"
+                ? "bg-mint text-white shadow-xs"
+                : "text-muted hover:text-ink hover:bg-panel"
+            }`}
+          >
+            Exercises
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate("/progress")}
             aria-current={currentPath === "/progress" ? "page" : undefined}
-            className={`min-h-9 px-3.5 py-1.5 rounded-sm text-sm font-bold transition-colors cursor-pointer ${
+            className={`min-h-9 px-2.5 sm:px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
               currentPath === "/progress"
                 ? "bg-mint text-white shadow-xs"
                 : "text-muted hover:text-ink hover:bg-panel"
             }`}
           >
-            Progress {history.length > 0 ? `(${history.length})` : ""}
+            Progress
           </button>
         </nav>
       )}
@@ -105,10 +187,18 @@ export default function App() {
             onSaveHabit={setTargetHabit}
             onBack={() => navigate("/")}
           />
+          ) : path === "/exercises" ? (
+          <ExercisesScreen
+            allActivities={allActivities}
+            onStartActivity={handleStartFromLibrary}
+            onAddCustomActivity={handleAddCustomActivity}
+            onDeleteCustomActivity={handleDeleteCustomActivity}
+          />
         ) : path === "/progress" ? (
           <ProgressScreen
             history={history}
             targetHabit={targetHabit}
+            streakDays={checkIn.streak}
             onUpdateNote={handleUpdateNote}
             onGoHome={() => navigate("/")}
           />
@@ -116,7 +206,13 @@ export default function App() {
           <HomeScreen
             targetHabit={targetHabit}
             onSaveHabit={setTargetHabit}
+            allActivities={allActivities}
             onAddWin={handleAddWin}
+            checkedInToday={checkedInToday}
+            streakDays={checkIn.streak}
+            onDailyCheckIn={handleDailyCheckIn}
+            queuedActivity={queuedActivity}
+            onClearQueuedActivity={() => setQueuedActivity(null)}
           />
         )}
       </div>

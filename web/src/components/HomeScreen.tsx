@@ -1,10 +1,7 @@
 import { useEffect, useId, useState } from "react";
-import { ConfirmDialog, Shell, Tabs, useToast, } from "@freeappstore/sdk/ui";
-import { DEFAULT_ACTIVITIES } from "../data/defaultActivities";
+import { ConfirmDialog, useToast, } from "@freeappstore/sdk/ui";
 import type { ActivityItem, VictoryLog } from "../types/habit";
 import { TRIGGER_OPTIONS, formatDurationBadge, getActiveVisualCue, pickSmartDetour } from "../utils/detourHelpers.ts";
-import { AddCustomDetourModal } from "../components/AddCustomDetourModal.tsx";
-
 
 type ChallengePhase = "idle" | "ready" | "active" | "completed";
 
@@ -12,26 +9,29 @@ type ChallengePhase = "idle" | "ready" | "active" | "completed";
 interface HomeScreenProps {
   targetHabit: string;
   onSaveHabit: (habit: string) => void;
+  allActivities: ActivityItem[];
   onAddWin: (win: VictoryLog) => void;
+  checkedInToday: boolean;
+  streakDays: number;
+  onDailyCheckIn: () => void;
+  queuedActivity: ActivityItem | null;
+  onClearQueuedActivity: () => void;
 }
 
 export function HomeScreen({
   targetHabit,
   onSaveHabit,
+  allActivities,
   onAddWin,
+  checkedInToday,
+  streakDays,
+  onDailyCheckIn,
+  queuedActivity,
+  onClearQueuedActivity,
 }: HomeScreenProps) {
   const toast = useToast();
   const habitInputId = useId();
   const [habitInputValue, setHabitInputValue] = useState("");
-
-  const [customActivities, setCustomActivities] = useState<ActivityItem[]>(() => {
-    try {
-      const saved = localStorage.getItem("rewired_custom_activities");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
 
   const [customTriggers, setCustomTriggers] = useState<string[]>(() => {
     try {
@@ -42,10 +42,8 @@ export function HomeScreen({
     }
   });
 
-  const [leftTab, setLeftTab] = useState("detour");
   const [publicOnly, setPublicOnly] = useState(false);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-
+  
   const [phase, setPhase] = useState<ChallengePhase>("idle");
   const [activeActivity, setActiveActivity] = useState<ActivityItem | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -56,18 +54,26 @@ export function HomeScreen({
   const [customTriggerText, setCustomTriggerText] = useState("");
   const [confirmForfeitOpen, setConfirmForfeitOpen] = useState(false);
 
-  const allActivities = [...DEFAULT_ACTIVITIES, ...customActivities];
   const eligibleActivities = publicOnly
     ? allActivities.filter((item) => item.isPublicFriendly !== false)
     : allActivities;
 
   useEffect(() => {
-    localStorage.setItem("rewired_custom_activities", JSON.stringify(customActivities));
-  }, [customActivities]);
-
-  useEffect(() => {
     localStorage.setItem("rewired_custom_triggers", JSON.stringify(customTriggers));
   }, [customTriggers]);
+
+  // Launch an exercise immediately if started from the Exercises page
+  useEffect(() => {
+    if (!queuedActivity) return;
+    setActiveActivity(queuedActivity);
+    setReadySeconds(5);
+    setSecondsLeft(queuedActivity.duration);
+    setSelectedTrigger("");
+    setCustomTriggerText("");
+    setShowCustomTriggerInput(false);
+    setPhase("ready");
+    onClearQueuedActivity();
+  }, [queuedActivity, onClearQueuedActivity]);
 
   // Step 1: 5-second "Get Ready" prep countdown
   useEffect(() => {
@@ -121,6 +127,7 @@ export function HomeScreen({
       setActiveActivity(selected);
       setReadySeconds(5);
       setSecondsLeft(selected.duration);
+      setSelectedTrigger("");
       setCustomTriggerText("");
       setShowCustomTriggerInput(false);
       setIsSpinning(false);
@@ -129,24 +136,14 @@ export function HomeScreen({
   };
 
   const handleSwapActivity = () => {
-    const candidates = eligibleActivities.filter((item) => item.id !== activeActivity?.id);
-    const pool = candidates.length > 0 ? candidates : eligibleActivities;
-    if (pool.length === 0) return;
+    const next = pickSmartDetour(eligibleActivities, undefined, activeActivity?.id);
+    if (!next) return;
 
-    const next = pool[Math.floor(Math.random() * pool.length)];
     setActiveActivity(next);
     setReadySeconds(5);
     setSecondsLeft(next.duration);
     setPhase("ready");
     toast.show(`Switched to ${next.name}`, { variant: "info" });
-  };
-
-    const handleStartSpecificActivity = (item: ActivityItem) => {
-    setActiveActivity(item);
-    setReadySeconds(5);
-    setSecondsLeft(item.duration);
-    setSelectedTrigger("");
-    setPhase("ready");
   };
 
 
@@ -192,27 +189,21 @@ export function HomeScreen({
     setPhase("idle");
   };
 
-    const handleAddCustomActivity = (newItem: ActivityItem) => {
-    setCustomActivities((prev) => [...prev, newItem]);
-    setAddModalOpen(false);
-    toast.show(`Added "${newItem.name}" and starting now!`, { variant: "success" });
-    handleStartSpecificActivity(newItem);
-  };
-
-  const handleDeleteCustomActivity = (id: string) => {
-    setCustomActivities((prev) => prev.filter((item) => item.id !== id));
-    toast.show("Custom detour removed.", { variant: "info" });
-  };
-
   const handleConfirmForfeit = () => {
     setConfirmForfeitOpen(false);
     setPhase("idle");
     setActiveActivity(null);
     setSelectedTrigger("");
+    setCustomTriggerText("");
+    setShowCustomTriggerInput(false);
     toast.show("Challenge forfeited. Ready whenever you want to try again.", { variant: "info" });
   };
 
-  return (
+  const activeTriggerLabel = showCustomTriggerInput
+    ? customTriggerText.trim()
+    : selectedTrigger;
+
+    return (
     <div className="mx-auto w-full max-w-xl">
       {!targetHabit && (
         <div className="p-4 sm:p-5 border border-mint/30 rounded-lg bg-mint-soft/45 text-ink mb-5 shadow-sm">
@@ -243,29 +234,49 @@ export function HomeScreen({
         </div>
       )}
 
-      {/* Focused Single-Screen Detour Hub */}
-      <div className="p-5 sm:p-7 border border-line rounded-lg bg-paper text-ink shadow-sm transition-colors flex flex-col justify-between min-h-100">
-        {phase === "idle" && (
-          <div className="mb-4">
-            <Tabs
-              active={leftTab}
-              onChange={setLeftTab}
-              tabs={[
-                { key: "detour", label: "Break Craving" },
-                { key: "pool", label: `Exercises (${allActivities.length})` },
-              ]}
-            />
+      {/* One-Tap Daily Check-In Banner (disappears once checked in today) */}
+      {phase === "idle" && !checkedInToday && (
+        <div className="p-4 border border-mint/35 rounded-lg bg-paper shadow-xs mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-mint-deep">
+                Daily Check-In
+              </span>
+              {streakDays > 0 && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-mint-soft text-mint-deep">
+                  🔥 {streakDays}d streak
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted mt-0.5">
+              Commit to staying on track today and keep your streak going.
+            </p>
           </div>
-        )}
 
-          {phase === "ready" && activeActivity ? (
+          <button
+            type="button"
+            onClick={() => {
+              onDailyCheckIn();
+              toast.show(
+                `Checked in for today! Streak: ${streakDays + 1} day${streakDays + 1 === 1 ? "" : "s"} 🔥`,
+                { variant: "success" }
+              );
+            }}
+            className="min-h-10 px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
+          >
+            Check In
+          </button>
+        </div>
+      )}
+
+      {/* Focused Urgent Craving Interrupter Card */}
+      <div className="p-5 sm:p-7 border border-line rounded-lg bg-paper text-ink shadow-sm transition-colors flex flex-col justify-between min-h-100">
+        {phase === "ready" && activeActivity ? (
           <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
             <div>
-              <div className="flex items-center justify-center gap-2 flex-wrap">
-                <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
-                  Get Ready · Starts in {readySeconds}s
-                </span>
-              </div>
+              <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
+                Get Ready · Starts in {readySeconds}s
+              </span>
 
               <div className="mt-5 text-5xl">{activeActivity.icon}</div>
               <h2 className="text-xl sm:text-2xl font-bold mt-2 text-ink">
@@ -306,7 +317,7 @@ export function HomeScreen({
               </button>
             </div>
           </div>
-                ) : phase === "active" && activeActivity ? (
+        ) : phase === "active" && activeActivity ? (
           <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
             <div>
               <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-md border border-mint/25">
@@ -390,7 +401,7 @@ export function HomeScreen({
               </button>
             </div>
           </div>
-        ) : phase === "completed" && activeActivity ? (
+                ) : phase === "completed" && activeActivity ? (
           <div className="animate-sdk-slide-up py-3 flex flex-col justify-between h-full text-center">
             <div>
               <span className="text-xs uppercase font-extrabold px-3 py-1 bg-mint-soft text-mint-deep rounded-full border border-mint/25">
@@ -460,21 +471,19 @@ export function HomeScreen({
                   />
                 </div>
               )}
-          </div>
+            </div>
 
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleSaveVictory}
-                  className="min-h-11 w-full sm:w-auto px-6 py-2.5 bg-mint hover:bg-mint-deep text-white text-sm font-bold rounded-sm transition-colors cursor-pointer"
-                >
-                  {(showCustomTriggerInput ? customTriggerText.trim() : selectedTrigger)
-                    ? `Log Win (${showCustomTriggerInput ? customTriggerText.trim() : selectedTrigger})`
-                    : "Log Win & Finish"}
-                </button>
+              <button
+                type="button"
+                onClick={handleSaveVictory}
+                className="min-h-11 w-full sm:w-auto px-6 py-2.5 bg-mint hover:bg-mint-deep text-white text-sm font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                {activeTriggerLabel ? `Log Win (${activeTriggerLabel})` : "Log Win & Finish"}
+              </button>
             </div>
           </div>
-        ) : leftTab === "detour" ? (
+        ) : (
           <div className="my-auto text-center py-4 sm:py-6">
             {targetHabit && (
               <div className="mb-3 flex justify-center">
@@ -503,8 +512,8 @@ export function HomeScreen({
             </div>
 
             <h2 className="text-2xl font-bold mb-2 tracking-tight">Feeling an Urge?</h2>
-            <p className="text-sm text-muted mb-4 max-w-sm mx-auto">
-              "Tap below for an instant detour to break the urge"
+            <p className="text-sm text-muted mb-6 max-w-sm mx-auto">
+              Tap below for an instant physical or mental reset to interrupt the craving:
             </p>
 
             <button
@@ -513,80 +522,14 @@ export function HomeScreen({
               className="min-h-12 w-full max-w-xs mx-auto py-4 bg-danger hover:bg-danger/90 text-white text-lg font-bold rounded-sm transition-colors shadow-sm tracking-wide cursor-pointer uppercase flex items-center justify-center gap-2"
             >
               {isSpinning ? (
-                <span>"Selecting Detour... 🎲"</span>
+                <span>Selecting Detour... 🎲</span>
               ) : (
                 <>💥 Break Craving Now 🎲</>
               )}
             </button>
           </div>
-        ) : (
-          <div className="flex flex-col flex-1 justify-between">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <p className="text-xs text-muted">
-                Add custom exercise or tap <strong>Start</strong> now:
-              </p>
-              <button
-                onClick={() => setAddModalOpen(true)}
-                className="min-h-9 px-3 py-1.5 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
-              >
-                + Add Custom
-              </button>
-            </div>
-
-            <ul className="flex flex-col gap-2 p-0 m-0 list-none overflow-y-auto max-h-80">
-              {allActivities.map((item) => (
-                <li
-                  key={item.id}
-                  className="p-2.5 border border-line rounded-sm bg-panel flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xl shrink-0">{item.icon}</span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-ink truncate">{item.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-mint-soft text-mint-deep font-bold shrink-0">
-                          {formatDurationBadge(item.duration)}
-                        </span>
-                        {item.isPublicFriendly && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-paper border border-line text-muted font-semibold shrink-0">
-                            🚌 Anywhere
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted truncate">{item.hint}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleStartSpecificActivity(item)}
-                        className="min-h-8 text-xs px-2.5 py-1 bg-mint-soft hover:bg-mint/20 text-mint-deep border border-mint/30 rounded-sm font-bold cursor-pointer transition-colors"
-                      >
-                        ▶ Start
-                      </button>
-                    </div>
-                  </div>
-
-                  {item.isCustom && (
-                    <button
-                      onClick={() => handleDeleteCustomActivity(item.id)}
-                      className="text-xs px-2 py-1 text-danger hover:bg-danger-soft rounded-sm font-semibold shrink-0 cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
         )}
       </div>
-
-      {addModalOpen && (
-        <AddCustomDetourModal
-          onAdd={handleAddCustomActivity}
-          onClose={() => setAddModalOpen(false)}
-        />
-      )}
 
       <ConfirmDialog
         open={confirmForfeitOpen}

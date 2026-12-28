@@ -8,6 +8,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🌬️",
     hint: "Inhale 4s, hold 4s, exhale 4s, hold 4s. Repeat slowly to calm your nervous system.",
     duration: 60,
+    category: "breathing",
     isPublicFriendly: true,
   },
   {
@@ -16,6 +17,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "💧",
     hint: "Drink a full glass of cold water slowly and focus on the cooling sensation.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: true,
   },
   {
@@ -24,6 +26,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🦵",
     hint: "Do 20 steady bodyweight squats to shift blood flow and burn off restless energy.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: false,
   },
   {
@@ -32,6 +35,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "💪",
     hint: "Drop for 15 push-ups (or wall push-ups) to immediately break the craving loop.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: false,
   },
   {
@@ -40,6 +44,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🧘",
     hint: "Roll your shoulders back 10 times and gently stretch your neck side to side.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: true,
   },
   {
@@ -48,6 +53,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🔥",
     hint: "Hold a forearm or high plank with steady breathing until the timer hits zero.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: false,
   },
   {
@@ -56,6 +62,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🧠",
     hint: "Silently recite the alphabet backward from Z to A as accurately as you can.",
     duration: 45,
+    category: "mental",
     isPublicFriendly: true,
   },
   {
@@ -64,6 +71,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🚶",
     hint: "Step away from your current spot and walk briskly for one full minute.",
     duration: 60,
+    category: "physical",
     isPublicFriendly: true,
   },
   {
@@ -72,6 +80,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🙌",
     hint: "Press your palms firmly together at chest height for 10s, release, and repeat.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: true,
   },
   {
@@ -80,6 +89,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "⚡",
     hint: "Do continuous jumping jacks to spike your heart rate and override the urge.",
     duration: 45,
+    category: "physical",
     isPublicFriendly: false,
   },
   {
@@ -88,6 +98,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "👀",
     hint: "Look away from screens at something 20 feet away and blink slowly to reset focus.",
     duration: 30,
+    category: "mental",
     isPublicFriendly: true,
   },
   {
@@ -96,6 +107,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "✊",
     hint: "Squeeze your fists tight for 5 seconds, then release completely and feel the tension drop.",
     duration: 30,
+    category: "physical",
     isPublicFriendly: true,
   },
 
@@ -106,6 +118,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🫁",
     hint: "Take two quick inhales through your nose (top off your lungs), followed by one long, slow exhale through your mouth.",
     duration: 30,
+    category: "breathing",
     isPublicFriendly: true,
   },
   {
@@ -114,6 +127,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🧊",
     hint: "Splash cold water on your face or hold a cold bottle/ice cube against your wrists to trigger your dive reflex and reset urges.",
     duration: 30,
+    category: "physical",
     isPublicFriendly: false,
   },
   {
@@ -122,6 +136,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🌊",
     hint: "Notice where the craving sits in your body without fighting it—watch it rise, crest, and fade like an ocean wave.",
     duration: 60,
+    category: "mental",
     isPublicFriendly: true,
   },
   {
@@ -130,6 +145,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "✍️",
     hint: "Write a short sentence, draw shapes, or scroll using your non-dominant hand to force your prefrontal cortex out of autopilot.",
     duration: 45,
+    category: "mental",
     isPublicFriendly: true,
   },
   {
@@ -138,6 +154,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "⏩",
     hint: "Vividly picture yourself 15 minutes from now feeling proud you resisted—shift your brain from impulse to reward.",
     duration: 45,
+    category: "mental",
     isPublicFriendly: true,
   },
   {
@@ -146,6 +163,7 @@ export const DEFAULT_ACTIVITIES: ActivityItem[] = [
     icon: "🧭",
     hint: "Name 5 things you see, 4 you feel, 3 you hear, 2 you smell, and 1 you taste to pull your brain out of craving mode.",
     duration: 60,
+    category: "mental",
     isPublicFriendly: true,
   },
 ];

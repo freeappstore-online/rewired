@@ -15,6 +15,7 @@ export const fas = initApp({ appId: "rewired" });
 interface CheckInState {
   streak: number;
   lastCheckInDate: string;
+  todayReason?: string;
 }
 
 export default function App() {
@@ -93,11 +94,19 @@ export default function App() {
   const todayKey = getLocalDateKey();
   const checkedInToday = checkIn.lastCheckInDate === todayKey;
 
-  const handleDailyCheckIn = () => {
-    if (checkedInToday) return;
+  const handleDailyCheckIn = (reason: string) => {
+    const cleanedReason = reason.trim();
+    if (checkedInToday) {
+      setCheckIn((prev) => ({ ...prev, todayReason: cleanedReason }));
+      return;
+    }
     const yesterdayKey = getYesterdayDateKey();
     const nextStreak = checkIn.lastCheckInDate === yesterdayKey ? checkIn.streak + 1 : 1;
-    setCheckIn({ streak: nextStreak, lastCheckInDate: todayKey });
+    setCheckIn({
+      streak: nextStreak,
+      lastCheckInDate: todayKey,
+      todayReason: cleanedReason,
+    });
   };
 
   const handleAddWin = (newWin: VictoryLog) => {
@@ -130,6 +139,7 @@ export default function App() {
     <Shell
       app={fas}
       appName="ReWired"
+      signIn
       nav={[
         { label: "Home", href: "/" },
         { label: "Exercises", href: "/exercises" },
@@ -210,6 +220,7 @@ export default function App() {
             onAddWin={handleAddWin}
             checkedInToday={checkedInToday}
             streakDays={checkIn.streak}
+            todayReason={checkIn.todayReason || ""}
             onDailyCheckIn={handleDailyCheckIn}
             queuedActivity={queuedActivity}
             onClearQueuedActivity={() => setQueuedActivity(null)}

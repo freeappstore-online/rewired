@@ -226,46 +226,48 @@ export function ProgressScreen({
 
               {filteredEntries.length === 0 ? (
                 <div className="py-8 text-center">
-                  <p className="text-sm font-bold text-ink">No matching reflections found</p>
-                  <p className="text-xs text-muted mt-1">
-                    Try clearing your search or switching the trigger filter.
+                  <p className="text-xs text-muted py-6 text-center">
+                    No entries match "{searchQuery}".
                   </p>
                 </div>
               ) : (
-                <ul className="flex flex-col gap-2.5 p-0 m-0 list-none">
-                  {filteredEntries.map(({ item, originalIndex }) => (
-                    <li
-                      key={`${item.timestamp}-${originalIndex}`}
-                      className="p-3.5 border border-line rounded-sm bg-panel flex items-start justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <span className="text-2xl shrink-0 mt-0.5">{item.icon}</span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-ink">{item.type}</span>
-                            {item.trigger && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-mint-soft text-mint-deep font-bold border border-mint/25">
-                                {item.trigger}
-                              </span>
-                            )}
-                            <span className="text-[11px] text-muted">{item.timestamp}</span>
-                          </div>
-                          <p className="text-xs text-ink/90 mt-1.5 leading-relaxed wrap-break-word">
-                            “{item.notes}”
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => openNoteEditor(originalIndex, item.notes)}
-                        className="min-h-8 px-2.5 py-1 text-xs font-bold text-mint-deep bg-paper hover:bg-mint-soft/50 border border-line rounded-sm transition-colors cursor-pointer shrink-0"
+                <div className="max-h-168 overflow-y-auto pr-1">
+                  <ul className="flex flex-col gap-2.5 p-0 m-0 list-none">
+                    {filteredEntries.map(({ item, originalIndex }) => (
+                      <li
+                        key={`${item.timestamp}-${originalIndex}`}
+                        className="p-3.5 border border-line rounded-sm bg-panel flex items-start justify-between gap-3"
                       >
-                        ✏️ Edit Note
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                        <div className="flex items-start gap-3 min-w-0">
+                          <span className="text-2xl shrink-0 mt-0.5">{item.icon}</span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-ink">{item.type}</span>
+                              {item.trigger && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-mint-soft text-mint-deep font-bold border border-mint/25">
+                                  {item.trigger}
+                                </span>
+                              )}
+                              <span className="text-[11px] text-muted">{item.timestamp}</span>
+                            </div>
+                            <p className="text-xs text-ink/90 mt-1.5 leading-relaxed wrap-break-word">
+                              “{item.notes}”
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openNoteEditor(originalIndex, item.notes)}
+                          className="min-h-8 px-2.5 py-1 text-xs font-bold text-mint-deep bg-paper hover:bg-mint-soft/50 border border-line rounded-sm transition-colors cursor-pointer shrink-0"
+                        >
+                          ✏️ Edit Note
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                
               )}
             </div>
           </div>

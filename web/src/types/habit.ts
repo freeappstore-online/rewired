@@ -1,9 +1,12 @@
+export type ExerciseCategory = "breathing" | "physical" | "mental";
+
 export interface ActivityItem {
   id: string;
   name: string;
   icon: string;
   hint: string;
   duration: number;
+  category?: ExerciseCategory;
   isPublicFriendly?: boolean;
   isCustom?: boolean;
 }

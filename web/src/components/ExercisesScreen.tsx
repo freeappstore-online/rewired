@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useToast } from "@freeappstore/sdk/ui";
-import type { ActivityItem } from "../types/habit";
+import type { ActivityItem, ExerciseCategory } from "../types/habit";
 import { formatDurationBadge } from "../utils/detourHelpers";
 import { AddCustomDetourModal } from "./AddCustomDetourModal";
+
+type FilterOption = "all" | ExerciseCategory | "anywhere";
 
 interface ExercisesScreenProps {
   allActivities: ActivityItem[];
@@ -18,12 +20,14 @@ export function ExercisesScreen({
   onDeleteCustomActivity,
 }: ExercisesScreenProps) {
   const toast = useToast();
-  const [publicOnly, setPublicOnly] = useState(false);
+  const [filter, setFilter] = useState<FilterOption>("all");
   const [addModalOpen, setAddModalOpen] = useState(false);
 
-  const visibleActivities = publicOnly
-    ? allActivities.filter((item) => item.isPublicFriendly !== false)
-    : allActivities;
+  const visibleActivities = allActivities.filter((item) => {
+    if (filter === "all") return true;
+    if (filter === "anywhere") return item.isPublicFriendly !== false;
+    return item.category === filter;
+  });
 
   const handleCreateCustom = (newItem: ActivityItem) => {
     onAddCustomActivity(newItem);
@@ -31,36 +35,49 @@ export function ExercisesScreen({
     toast.show(`Added "${newItem.name}" to your library!`, { variant: "success" });
   };
 
+  const categoryPills: { key: FilterOption; label: string }[] = [
+    { key: "all", label: `All (${allActivities.length})` },
+    { key: "breathing", label: "🫁 Breathing" },
+    { key: "physical", label: "💪 Physical" },
+    { key: "mental", label: "🧠 Mental" },
+  ];
+
   return (
     <div className="mx-auto w-full max-w-3xl">
-        <p className="text-sm text-muted mb-5">
-            Browse {allActivities.length} brain-rewiring resets or start a specific exercise anytime a craving hits.
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <p className="text-sm text-muted">
+          Browse {allActivities.length} brain-rewiring resets or start one anytime a craving hits.
         </p>
-
-
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5">
-        <button
-          type="button"
-          onClick={() => setPublicOnly((prev) => !prev)}
-          aria-pressed={publicOnly}
-          className={`min-h-10 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-            publicOnly
-              ? "bg-mint-soft text-mint-deep border-mint"
-              : "bg-paper text-muted border-line hover:text-ink"
-          }`}
-        >
-          {publicOnly
-            ? `🚌 Public Mode: ON (${visibleActivities.length} discreet)`
-            : `🏠 All Exercises (${allActivities.length}) · Filter Public Mode`}
-        </button>
 
         <button
           type="button"
           onClick={() => setAddModalOpen(true)}
-          className="min-h-10 px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer"
+          className="min-h-10 px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
         >
           + Add Custom Exercise
         </button>
+      </div>
+
+      {/* 1-Tap Category Filter Pills */}
+      <div className="flex flex-wrap items-center gap-1.5 mb-5" role="group" aria-label="Filter exercises">
+        {categoryPills.map((pill) => {
+          const isActive = filter === pill.key;
+          return (
+            <button
+              key={pill.key}
+              type="button"
+              onClick={() => setFilter(pill.key)}
+              aria-pressed={isActive}
+              className={`min-h-9 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                isActive
+                  ? "bg-mint text-white border-mint shadow-xs"
+                  : "bg-paper text-muted border-line hover:text-ink hover:border-mint/40"
+              }`}
+            >
+              {pill.label}
+            </button>
+          );
+        })}
       </div>
 
       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-0 m-0 list-none">

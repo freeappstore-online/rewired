@@ -1,4 +1,10 @@
 {
+  "permissions": [
+    {
+      "name": "notifications",
+      "reason": "Send optional daily push reminders to complete your check-in and protect your streak."
+    }
+  ],
   "name": "rewired",
   "short_name": "rewired",
   "start_url": "/",

@@ -13,7 +13,8 @@ interface HomeScreenProps {
   onAddWin: (win: VictoryLog) => void;
   checkedInToday: boolean;
   streakDays: number;
-  onDailyCheckIn: () => void;
+  todayReason: string;
+  onDailyCheckIn: (reason: string) => void;
   queuedActivity: ActivityItem | null;
   onClearQueuedActivity: () => void;
 }
@@ -25,6 +26,7 @@ export function HomeScreen({
   onAddWin,
   checkedInToday,
   streakDays,
+  todayReason,
   onDailyCheckIn,
   queuedActivity,
   onClearQueuedActivity,
@@ -53,6 +55,13 @@ export function HomeScreen({
   const [showCustomTriggerInput, setShowCustomTriggerInput] = useState(false);
   const [customTriggerText, setCustomTriggerText] = useState("");
   const [confirmForfeitOpen, setConfirmForfeitOpen] = useState(false);
+
+  const [reasonInput, setReasonInput] = useState(todayReason);
+  const [editingReason, setEditingReason] = useState(false);
+
+  useEffect(() => {
+    setReasonInput(todayReason);
+  }, [todayReason]);
 
   const eligibleActivities = publicOnly
     ? allActivities.filter((item) => item.isPublicFriendly !== false)
@@ -234,40 +243,85 @@ export function HomeScreen({
         </div>
       )}
 
-      {/* One-Tap Daily Check-In Banner (disappears once checked in today) */}
-      {phase === "idle" && !checkedInToday && (
-        <div className="p-4 border border-mint/35 rounded-lg bg-paper shadow-xs mb-5 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-mint-deep">
-                Daily Check-In
-              </span>
-              {streakDays > 0 && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-mint-soft text-mint-deep">
-                  🔥 {streakDays}d streak
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted mt-0.5">
-              Commit to staying on track today and keep your streak going.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              onDailyCheckIn();
+      {/* Daily Check-In & Today's Reason Banner */}
+      {phase === "idle" && (!checkedInToday || editingReason) ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onDailyCheckIn(reasonInput);
+            if (!checkedInToday) {
               toast.show(
                 `Checked in for today! Streak: ${streakDays + 1} day${streakDays + 1 === 1 ? "" : "s"} 🔥`,
                 { variant: "success" }
               );
-            }}
-            className="min-h-10 px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer shrink-0"
+            } else {
+              toast.show("Today's reason updated!", { variant: "success" });
+            }
+            setEditingReason(false);
+          }}
+          className="p-4 border border-mint/35 rounded-lg bg-paper shadow-xs mb-5"
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-extrabold uppercase tracking-wide text-mint-deep">
+              {checkedInToday ? "Update Today's Reason" : "Daily Check-In"}
+            </span>
+            {streakDays > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-mint-soft text-mint-deep">
+                🔥 {streakDays}d streak
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={reasonInput}
+              onChange={(e) => setReasonInput(e.target.value)}
+              placeholder="Today's reason (e.g., Saving for groceries money & breathe easier)"
+              aria-label="Today's reason for staying on track"
+              className="min-h-10 flex-1 px-3 py-2 border border-line rounded-sm bg-panel text-ink text-xs placeholder-muted focus:outline-hidden focus:ring-2 focus:ring-mint"
+            />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {editingReason && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReasonInput(todayReason);
+                    setEditingReason(false);
+                  }}
+                  className="min-h-10 px-3 py-2 border border-line text-muted hover:text-ink text-xs font-bold rounded-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="submit"
+                className="min-h-10 flex-1 sm:flex-initial px-4 py-2 bg-mint hover:bg-mint-deep text-white text-xs font-bold rounded-sm transition-colors cursor-pointer"
+              >
+                {checkedInToday ? "Save" : "Check In"}
+              </button>
+            </div>
+          </div>
+        </form>
+      ) : phase === "idle" && checkedInToday ? (
+        <div className="px-4 py-3 border border-mint/30 rounded-lg bg-mint-soft/40 mb-5 flex items-center justify-between gap-3">
+          <p className="text-xs text-ink font-medium min-w-0">
+            <span className="font-extrabold text-mint-deep">✓ Checked-in:</span>{" "}
+            {todayReason ? (
+              <span>{todayReason}</span>
+            ) : (
+              <span className="text-muted">Create Today's Reason</span>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditingReason(true)}
+            className="text-xs font-bold text-mint-deep hover:underline shrink-0 cursor-pointer"
           >
-            Check In
+            Edit
           </button>
         </div>
-      )}
+      ) : null}
 
       {/* Focused Urgent Craving Interrupter Card */}
       <div className="p-5 sm:p-7 border border-line rounded-lg bg-paper text-ink shadow-sm transition-colors flex flex-col justify-between min-h-100">
@@ -395,9 +449,9 @@ export function HomeScreen({
               <button
                 type="button"
                 onClick={() => setConfirmForfeitOpen(true)}
-                className="min-h-11 px-4 py-2 border border-line text-danger hover:bg-danger-soft text-xs font-bold rounded-sm transition-colors cursor-pointer"
+                className="min-h-11 px-4 py-2 border border-line text-muted hover:bg-danger-soft text-xs font-bold rounded-sm transition-colors cursor-pointer"
               >
-                Forfeit Challenge
+                Cancel Challenge
               </button>
             </div>
           </div>
